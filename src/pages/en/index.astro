@@ -14,7 +14,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';         // 基础布局（包含 header/footer）
 import Hero from '../../features/hero/Hero.astro';                   // 首屏英雄区组件
 import Scripture3D from '../../features/scripture/Scripture3D.astro';     // 3D 经文展示组件
-import ProductCarousel from '../../features/products/ProductCarousel.astro'; // 产品轮播组件
+import ToolsHomeSection from '../../features/tools/ToolsHomeSection.astro'; // 免费工具导流板块
 import VisionSection from '../../features/vision/VisionSection.astro';     // 异象展示组件
 import PrayerHomeSection from '../../features/prayer/PrayerHomeSection.astro'; // 代祷入口组件
 ---
@@ -28,8 +28,8 @@ import PrayerHomeSection from '../../features/prayer/PrayerHomeSection.astro'; /
   <Scripture3D lang="en" />
   <!-- 👁️ 第3屏：异象文字内容 -->
   <VisionSection lang="en" />
-  <!-- 🛍️ 第4屏：产品轮播（T恤等商品展示） -->
-  <ProductCarousel lang="en" />
+  <!-- 🧰 第4屏：免费工具导流 — 2026-12-01 替换原产品轮播 -->
+  <ToolsHomeSection lang="en" />
   <!-- 🙏 第5屏：代祷入口 -->
   <PrayerHomeSection lang="en" />
 </BaseLayout>

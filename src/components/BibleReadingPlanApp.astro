@@ -1,0 +1,351 @@
+---
+interface Props {
+  lang: 'en' | 'zh';
+}
+const { lang } = Astro.props;
+const isZh = lang === 'zh';
+---
+
+<section id="brp-app" data-lang={lang} class="max-w-5xl mx-auto my-8 bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden">
+  <div class="bg-stone-900 text-amber-50 px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="inline-block text-xs uppercase tracking-widest text-amber-300 font-semibold">
+        {isZh ? '免费 · 本地运行 · 数据不上传' : 'Free · Runs Locally · Privacy-First'}
+      </span>
+      <h2 class="text-2xl font-bold mt-1">
+        {isZh ? '圣经读经计划生成器' : 'Bible Reading Plan Generator'}
+      </h2>
+      <p class="text-sm text-stone-300 mt-1">
+        {isZh
+          ? '内置麦琴一年读经表（1843 公版）与自定义范围，支持打卡进度与导出手机日历 (.ics) / CSV。'
+          : "Classic M'Cheyne 1-Year Plan (1843 Public Domain) & Custom Plans. Track progress and export to Calendar (.ics) or CSV."}
+      </p>
+    </div>
+    <div class="flex items-center gap-2 text-xs">
+      <a href={isZh ? '/en/tools/reading-plan/' : '/zh/tools/reading-plan/'} class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-200 border border-stone-700 transition">
+        {isZh ? 'Switch to English' : '切换中文版'}
+      </a>
+    </div>
+  </div>
+
+  <div class="p-6 space-y-6">
+    <!-- Mode Tabs -->
+    <div class="flex flex-wrap gap-2 border-b border-stone-200 pb-4">
+      <button type="button" data-mode="mcheyne" class="brp-tab px-4 py-2 rounded-lg text-sm font-semibold bg-amber-600 text-white">
+        {isZh ? '经典计划 · 麦琴一年读经表' : "Classic · M'Cheyne 1-Year"}
+      </button>
+      <button type="button" data-mode="custom" class="brp-tab px-4 py-2 rounded-lg text-sm font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">
+        {isZh ? '自定义读经计划' : 'Custom Plan'}
+      </button>
+    </div>
+
+    <!-- Controls -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+      <div>
+        <label class="block text-xs font-semibold text-stone-600 mb-1" for="brp-start">
+          {isZh ? '开始日期' : 'Start Date'}
+        </label>
+        <input id="brp-start" type="date" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900" />
+      </div>
+
+      <div id="brp-custom-scope" class="hidden">
+        <label class="block text-xs font-semibold text-stone-600 mb-1" for="brp-preset">
+          {isZh ? '范围预设' : 'Scope Preset'}
+        </label>
+        <select id="brp-preset" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900">
+          <option value="nt">{isZh ? '新约 27 卷（260 章）' : 'New Testament (260 chapters)'}</option>
+          <option value="psalm_prov">{isZh ? '诗篇 + 箴言（181 章）' : 'Psalms & Proverbs (181 chapters)'}</option>
+          <option value="gospels">{isZh ? '四福音书（89 章）' : 'Four Gospels (89 chapters)'}</option>
+          <option value="whole">{isZh ? '整本圣经（1,189 章）' : 'Whole Bible (1,189 chapters)'}</option>
+        </select>
+      </div>
+
+      <div id="brp-custom-days" class="hidden">
+        <label class="block text-xs font-semibold text-stone-600 mb-1" for="brp-days">
+          {isZh ? '计划天数' : 'Duration (Days)'}
+        </label>
+        <input id="brp-days" type="number" min="7" max="730" value="90" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900" />
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button id="brp-gen" type="button" class="px-4 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-sm font-semibold transition">
+          {isZh ? '生成计划' : 'Generate Plan'}
+        </button>
+        <button id="brp-today" type="button" class="px-3 py-2 rounded-lg border border-stone-300 hover:bg-stone-50 text-stone-700 text-sm transition">
+          {isZh ? '从今天开始' : 'Start Today'}
+        </button>
+      </div>
+    </div>
+
+    <!-- Progress & Export Bar -->
+    <div class="bg-stone-50 rounded-xl p-4 border border-stone-200 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex-1 min-w-[200px]">
+        <div class="flex justify-between text-xs font-semibold text-stone-700 mb-1">
+          <span id="brp-progress-label">{isZh ? '已完成 0 / 0 天 (0%)' : 'Completed 0 / 0 days (0%)'}</span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-normal text-stone-600">
+            <input id="brp-hide-done" type="checkbox" class="rounded border-stone-300" />
+            <span>{isZh ? '隐藏已完成' : 'Hide completed'}</span>
+          </label>
+        </div>
+        <div class="w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
+          <div id="brp-progress-bar" class="h-full bg-amber-600 transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button id="brp-ics" type="button" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition">
+          {isZh ? '导出日历 (.ics)' : 'Export Calendar (.ics)'}
+        </button>
+        <button id="brp-csv" type="button" class="px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 text-xs font-semibold transition">
+          {isZh ? '导出 CSV' : 'Export CSV'}
+        </button>
+        <button id="brp-reset" type="button" class="px-3 py-1.5 rounded-lg text-rose-700 hover:bg-rose-50 text-xs font-semibold transition">
+          {isZh ? '重置进度' : 'Reset'}
+        </button>
+      </div>
+    </div>
+
+    <!-- Plan Table -->
+    <div class="overflow-x-auto max-h-[540px] overflow-y-auto border border-stone-200 rounded-xl">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-stone-100 text-stone-700 sticky top-0 z-10">
+          <tr>
+            <th class="px-4 py-2.5 w-20">{isZh ? '第几天' : 'Day'}</th>
+            <th class="px-4 py-2.5 w-32">{isZh ? '日期' : 'Date'}</th>
+            <th class="px-4 py-2.5">{isZh ? '当日读经内容' : 'Readings'}</th>
+            <th class="px-4 py-2.5 w-20 text-center">{isZh ? '完成' : 'Done'}</th>
+          </tr>
+        </thead>
+        <tbody id="brp-tbody" class="divide-y divide-stone-100"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+(function () {
+  const root = document.getElementById('brp-app');
+  if (!root) return;
+  const isZh = root.dataset.lang === 'zh';
+
+  // 66 Bible books with chapter counts (EN, ZH, chapters)
+  const BOOKS = [
+    ['Genesis','创世记',50],['Exodus','出埃及记',40],['Leviticus','利未记',27],['Numbers','民数记',36],['Deuteronomy','申命记',34],
+    ['Joshua','约书亚记',24],['Judges','士师记',21],['Ruth','路得记',4],['1 Samuel','撒母耳记上',31],['2 Samuel','撒母耳记下',24],
+    ['1 Kings','列王纪上',22],['2 Kings','列王纪下',25],['1 Chronicles','历代志上',29],['2 Chronicles','历代志下',36],['Ezra','以斯拉记',10],
+    ['Nehemiah','尼希米记',13],['Esther','以斯帖记',10],['Job','约伯记',42],['Psalms','诗篇',150],['Proverbs','箴言',31],
+    ['Ecclesiastes','传道书',12],['Song of Solomon','雅歌',8],['Isaiah','以赛亚书',66],['Jeremiah','耶利米书',52],['Lamentations','耶利米哀歌',5],
+    ['Ezekiel','以西结书',48],['Daniel','但以理书',12],['Hosea','何西阿书',14],['Joel','约珥书',3],['Amos','阿摩司书',9],
+    ['Obadiah','俄巴底亚书',1],['Jonah','约拿书',4],['Micah','弥迦书',7],['Nahum','那鸿书',3],['Habakkuk','哈巴谷书',3],
+    ['Zephaniah','西番雅书',3],['Haggai','哈该书',2],['Zechariah','撒迦利亚书',14],['Malachi','玛拉基书',4],
+    ['Matthew','马太福音',28],['Mark','马可福音',16],['Luke','路加福音',24],['John','约翰福音',21],['Acts','使徒行传',28],
+    ['Romans','罗马书',16],['1 Corinthians','哥林多前书',16],['2 Corinthians','哥林多后书',13],['Galatians','加拉太书',6],['Ephesians','以弗所书',6],
+    ['Philippians','腓立比书',4],['Colossians','歌罗西书',4],['1 Thessalonians','帖撒罗尼迦前书',5],['2 Thessalonians','帖撒罗尼迦后书',3],['1 Timothy','提摩太前书',6],
+    ['2 Timothy','提摩太后书',4],['Titus','提多书',3],['Philemon','腓利门书',1],['Hebrews','希伯来书',13],['James','雅各书',5],
+    ['1 Peter','彼得前书',5],['2 Peter','彼得后书',3],['1 John','约翰一书',5],['2 John','约翰二书',1],['3 John','约翰三书',1],
+    ['Jude','犹大书',1],['Revelation','启示录',22]
+  ];
+
+  function expandRange(startIdx, endIdx) {
+    const list = [];
+    for (let i = startIdx; i <= endIdx; i++) {
+      const [en, zh, ch] = BOOKS[i];
+      const name = isZh ? zh : en;
+      for (let c = 1; c <= ch; c++) list.push(`${name} ${c}`);
+    }
+    return list;
+  }
+
+  function compactChapters(arr) {
+    if (!arr.length) return '';
+    const groups = [];
+    for (const item of arr) {
+      const idx = item.lastIndexOf(' ');
+      const book = item.slice(0, idx);
+      const ch = parseInt(item.slice(idx + 1), 10);
+      const last = groups[groups.length - 1];
+      if (last && last.book === book && last.end + 1 === ch) {
+        last.end = ch;
+      } else {
+        groups.push({ book, start: ch, end: ch });
+      }
+    }
+    return groups.map(g => g.start === g.end ? `${g.book} ${g.start}` : `${g.book} ${g.start}-${g.end}`).join('; ');
+  }
+
+  function distribute(chapters, days) {
+    const out = [];
+    let pos = 0;
+    for (let d = 0; d < days; d++) {
+      const remainCh = chapters.length - pos;
+      const remainDays = days - d;
+      const take = Math.max(1, Math.round(remainCh / remainDays));
+      const slice = chapters.slice(pos, pos + take);
+      pos += slice.length;
+      out.push(compactChapters(slice));
+    }
+    return out;
+  }
+
+  // M'Cheyne 4-track public-domain structure (365 days: Family OT1 + NT1, Secret OT2 + NT2/Psalms)
+  function buildMcheyne() {
+    const track1 = distribute(expandRange(0, 16), 365);      // Gen - Est
+    const track2 = distribute(expandRange(39, 65), 365);     // Matt - Rev
+    const track3 = distribute(expandRange(17, 38), 365);     // Job - Mal
+    const track4 = distribute(expandRange(18, 18).concat(expandRange(39, 65)), 365); // Psalms + NT
+    const rows = [];
+    for (let i = 0; i < 365; i++) {
+      const parts = [track1[i], track2[i], track3[i], track4[i]].filter(Boolean);
+      rows.push(parts.join(' · '));
+    }
+    return rows;
+  }
+
+  function buildCustom(preset, days) {
+    let ch = [];
+    if (preset === 'nt') ch = expandRange(39, 65);
+    else if (preset === 'psalm_prov') ch = expandRange(18, 19);
+    else if (preset === 'gospels') ch = expandRange(39, 42);
+    else ch = expandRange(0, 65);
+    const safeDays = Math.min(Math.max(7, days || 90), ch.length);
+    return distribute(ch, safeDays);
+  }
+
+  const startEl = document.getElementById('brp-start');
+  const presetEl = document.getElementById('brp-preset');
+  const daysEl = document.getElementById('brp-days');
+  const tbody = document.getElementById('brp-tbody');
+  const progLabel = document.getElementById('brp-progress-label');
+  const progBar = document.getElementById('brp-progress-bar');
+  const hideDoneEl = document.getElementById('brp-hide-done');
+  const customScope = document.getElementById('brp-custom-scope');
+  const customDays = document.getElementById('brp-custom-days');
+
+  let mode = 'mcheyne';
+  let currentRows = [];
+
+  function todayISO() {
+    const d = new Date();
+    return d.toISOString().slice(0, 10);
+  }
+  startEl.value = todayISO();
+
+  function storageKey() {
+    return `brp_done_${mode}_${mode === 'custom' ? presetEl.value + '_' + daysEl.value : '365'}`;
+  }
+  function loadDone() {
+    try { return JSON.parse(localStorage.getItem(storageKey()) || '{}'); } catch { return {}; }
+  }
+  function saveDone(map) {
+    try { localStorage.setItem(storageKey(), JSON.stringify(map)); } catch {}
+  }
+
+  function addDays(iso, offset) {
+    const d = new Date(iso + 'T00:00:00');
+    d.setDate(d.getDate() + offset);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function render() {
+    const start = startEl.value || todayISO();
+    const readings = mode === 'mcheyne' ? buildMcheyne() : buildCustom(presetEl.value, parseInt(daysEl.value, 10));
+    const doneMap = loadDone();
+    const hideDone = hideDoneEl.checked;
+    currentRows = readings.map((reading, i) => ({
+      day: i + 1,
+      date: addDays(start, i),
+      reading,
+      done: !!doneMap[i + 1]
+    }));
+
+    let doneCount = 0;
+    const html = [];
+    for (const r of currentRows) {
+      if (r.done) doneCount++;
+      if (hideDone && r.done) continue;
+      html.push(
+        `<tr class="${r.done ? 'bg-amber-50/50 text-stone-400 line-through' : 'hover:bg-stone-50'}">
+          <td class="px-4 py-2.5 font-medium">${isZh ? '第 ' + r.day + ' 天' : 'Day ' + r.day}</td>
+          <td class="px-4 py-2.5 font-mono text-xs">${r.date}</td>
+          <td class="px-4 py-2.5">${r.reading}</td>
+          <td class="px-4 py-2.5 text-center">
+            <input type="checkbox" data-day="${r.day}" ${r.done ? 'checked' : ''} class="brp-check w-4 h-4 accent-amber-600 cursor-pointer" />
+          </td>
+        </tr>`
+      );
+    }
+    tbody.innerHTML = html.join('');
+    const total = currentRows.length;
+    const pct = total ? Math.round((doneCount / total) * 100) : 0;
+    progLabel.textContent = isZh
+      ? `已完成 ${doneCount} / ${total} 天 (${pct}%)`
+      : `Completed ${doneCount} / ${total} days (${pct}%)`;
+    progBar.style.width = pct + '%';
+  }
+
+  tbody.addEventListener('change', (e) => {
+    const cb = e.target.closest('.brp-check');
+    if (!cb) return;
+    const day = cb.dataset.day;
+    const map = loadDone();
+    if (cb.checked) map[day] = true;
+    else delete map[day];
+    saveDone(map);
+    render();
+  });
+
+  document.querySelectorAll('.brp-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      mode = btn.dataset.mode;
+      document.querySelectorAll('.brp-tab').forEach(b => {
+        const active = b.dataset.mode === mode;
+        b.className = active
+          ? 'brp-tab px-4 py-2 rounded-lg text-sm font-semibold bg-amber-600 text-white'
+          : 'brp-tab px-4 py-2 rounded-lg text-sm font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200';
+      });
+      customScope.classList.toggle('hidden', mode !== 'custom');
+      customDays.classList.toggle('hidden', mode !== 'custom');
+      render();
+    });
+  });
+
+  document.getElementById('brp-gen').addEventListener('click', render);
+  document.getElementById('brp-today').addEventListener('click', () => { startEl.value = todayISO(); render(); });
+  hideDoneEl.addEventListener('change', render);
+  document.getElementById('brp-reset').addEventListener('click', () => {
+    saveDone({});
+    render();
+  });
+
+  function downloadFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  document.getElementById('brp-csv').addEventListener('click', () => {
+    const header = isZh ? '第几天,日期,读经内容,完成\n' : 'Day,Date,Readings,Completed\n';
+    const body = currentRows.map(r => `${r.day},${r.date},"${r.reading.replace(/"/g, '""')}",${r.done ? 'Yes' : 'No'}`).join('\n');
+    downloadFile(`bible-reading-plan-${mode}.csv`, '\uFEFF' + header + body, 'text/csv;charset=utf-8');
+  });
+
+  document.getElementById('brp-ics').addEventListener('click', () => {
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PastorJeff//BibleReadingPlan//EN'];
+    for (const r of currentRows) {
+      const dt = r.date.replace(/-/g, '');
+      lines.push('BEGIN:VEVENT');
+      lines.push(`UID:brp-${mode}-${r.day}@pastorjeffnchina.com`);
+      lines.push(`DTSTART;VALUE=DATE:${dt}`);
+      lines.push(`SUMMARY:${isZh ? '每日读经' : 'Bible Reading'}: ${r.reading}`);
+      lines.push('END:VEVENT');
+    }
+    lines.push('END:VCALENDAR');
+    downloadFile(`bible-reading-plan-${mode}.ics`, lines.join('\r\n'), 'text/calendar;charset=utf-8');
+  });
+
+  render();
+})();
+</script>

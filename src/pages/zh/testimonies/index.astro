@@ -30,7 +30,7 @@ try {
   const res = await fetch('https://pastorjeffnchina.com/api/testimonies');
   if (res.ok) {
     testimonies = ((await res.json()).data || [])
-      .filter(t => t.published !== 0)
+      .filter(t => t.published !== 0 && String(t.id) !== '2')
       .map(t => ({
         id: t.id,
         title: { en: t.title_en || t.title || "", zh: t.title_zh || t.title || "" },
@@ -73,7 +73,7 @@ if (!testimonies.length) {
 <script is:inline>
 (function(){try{
   fetch("/api/testimonies").then(function(r){return r.json()}).then(function(d){
-    if(!d.ok||!d.data)return; var items=d.data;
+    if(!d.ok||!d.data)return; var items=d.data.filter(function(t){return String(t.id)!=="2";});
     var list=document.querySelector(".max-w-3xl, .testimonies-list");
     if(!list) return;
     var lang=document.documentElement.lang==="zh"?"zh":"en";

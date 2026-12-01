@@ -16,7 +16,8 @@ DIST = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 SITE = 'https://pastorjeffnchina.com'
 
 # 不进 sitemap 的路径段（按路径段匹配，避免子串误伤）
-EXCLUDE_SEGMENTS = {'admin', '404'}
+# 【2026-12-01】暂排除 products 与 designer，让爬虫聚焦免费工具与核心内容
+EXCLUDE_SEGMENTS = {'admin', '404', 'products', 'designer'}
 
 def excluded(rel):
     parts = rel.split('/')
