@@ -3,214 +3,274 @@
  * ============================================================================
  * 📁 文件位置: src/pages/en/admin/index.astro
  * 🌐 路由: /en/admin/
- * 🎯 作用: 后台管理面板 — 三个标签页：祷告(Prayers)、订单(Orders)、内容管理(Content)
- * 🔒 权限: 需要 Supabase Auth 登录后才可访问，未登录显示"请先登录"提示
- * 🔧 修改指南:
- *   【修改】标签页 → 改 tab-btn 的 data-tab 名和对应的 div id
- *   【修改】Supabase 连接 → 改 createClient 参数
- *   【修改】API 端点 → 改 fetch URL（目前指向 pastorjeffnchina.com/admin）
- *   【修改】样式 → 所有 class 都加了注释
+ * 🎯 作用: 活石站极简管理后台（2026-12-03 重构 · 纯 Cloudflare D1 + ADMIN_TOKEN）
+ *    - 标签 1: Subscribers（订阅名单 /api/leads，支持搜索、中英文筛选、状态切换、一键导出 CSV）
+ *    - 标签 2: Prayers（代祷请求 /api/prayers）
+ * 🔒 权限: 输入 Cloudflare 环境变量 ADMIN_TOKEN 登录（仅保存在当前标签页 sessionStorage）
  * ============================================================================
  */
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 ---
 
 <BaseLayout lang="en" title="Admin | Pastor Jeff">
-  <!-- 
-    管理后台整体: 深色主题
-    style: 深蓝渐变背景 #1a1a2e → #16213e
-    pt-20: 顶部留白80px给导航栏
-    min-h-screen: 最低撑满屏幕
-  -->
-  <section class="pt-20 pb-12 px-4" style="background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%); min-height:100vh;">
-  <section class="pt-20 pb-12 px-4" style="background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%); min-height:100vh;">
-    <div class="max-w-7xl mx-auto">
-      <div class="flex items-center justify-between mb-6">
-        <h1 class="text-xl font-bold text-white">Pastor Admin</h1>
-        <button id="btn-logout" class="text-xs text-gray-400 hover:text-white px-3 py-1 border border-gray-600 rounded">Logout</button>
+  <section class="pt-24 pb-16 px-4 sm:px-6 min-h-screen" style="background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);">
+    <div class="max-w-5xl mx-auto">
+
+      <!-- 登录卡片（未登录时显示） -->
+      <div id="login-view" class="max-w-md mx-auto mt-16 bg-white/5 border border-white/10 rounded-2xl p-8 backdrop-blur">
+        <h1 class="text-2xl font-serif font-bold text-white mb-2">Pastor Admin</h1>
+        <p class="text-sm text-gray-400 mb-6">Enter your Cloudflare <code class="text-sage-300">ADMIN_TOKEN</code> to access subscribers and prayers.</p>
+        <form id="login-form" class="space-y-4">
+          <input
+            id="token-input"
+            type="password"
+            required
+            placeholder="Admin password / token"
+            class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-gray-400 text-sm focus:outline-none focus:border-sage-400"
+          />
+          <button
+            type="submit"
+            class="w-full py-3 rounded-xl bg-sage-600 hover:bg-sage-500 text-white font-medium text-sm transition-colors"
+          >
+            Sign In
+          </button>
+          <p id="login-error" class="text-xs text-red-300 hidden"></p>
+        </form>
       </div>
 
-      <div class="flex gap-2 mb-6 overflow-x-auto">
-        <button class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium bg-sage-500 text-white" data-tab="prayers">Prayers</button>
-        <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-white/10 text-gray-300 hover:bg-white/20" data-tab="orders">Orders</button>
-        <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-white/10 text-gray-300 hover:bg-white/20" data-tab="content">Content</button>
+      <!-- 主管理面板（登录后显示） -->
+      <div id="admin-view" class="hidden">
+        <div class="flex items-center justify-between gap-4 mb-6">
+          <div>
+            <h1 class="text-2xl font-serif font-bold text-white">Living Stone Admin</h1>
+            <p class="text-xs text-gray-400 mt-0.5">Cloudflare D1 · Subscribers &amp; Prayers</p>
+          </div>
+          <button id="btn-logout" class="text-xs text-gray-300 hover:text-white px-3.5 py-2 border border-white/20 rounded-lg transition-colors">
+            Sign Out
+          </button>
+        </div>
+
+        <!-- 标签切换 -->
+        <div class="flex gap-2 mb-6">
+          <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-sage-600 text-white" data-tab="leads">
+            Subscribers (Leads)
+          </button>
+          <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-white/10 text-gray-300 hover:bg-white/20" data-tab="prayers">
+            Prayers
+          </button>
+        </div>
+
+        <!-- 标签 1：订阅名单 (leads) -->
+        <div id="tab-leads">
+          <div class="flex flex-wrap items-center gap-3 mb-4">
+            <input
+              id="lead-search"
+              type="text"
+              placeholder="Search email / WhatsApp / name..."
+              class="flex-1 min-w-[200px] px-3.5 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-gray-400 text-sm focus:outline-none focus:border-sage-400"
+            />
+            <select id="lead-lang" class="px-3 py-2 rounded-lg bg-white/10 text-white border border-white/20 text-sm">
+              <option value="all">All Lang</option>
+              <option value="en">English</option>
+              <option value="zh">中文</option>
+            </select>
+            <button id="btn-refresh-leads" class="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm">
+              Refresh
+            </button>
+            <button id="btn-export-csv" class="px-3.5 py-2 rounded-lg bg-sage-600 hover:bg-sage-500 text-white text-sm font-medium">
+              Export CSV
+            </button>
+            <span id="lead-count" class="text-gray-400 text-xs ml-auto"></span>
+          </div>
+          <div id="lead-list" class="space-y-2.5">
+            <p class="text-gray-400 text-sm">Loading...</p>
+          </div>
+        </div>
+
+        <!-- 标签 2：代祷请求 (prayers) -->
+        <div id="tab-prayers" class="hidden">
+          <div class="flex items-center gap-3 mb-4">
+            <button id="btn-refresh-prayers" class="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm">
+              Refresh
+            </button>
+            <span id="prayer-count" class="text-gray-400 text-xs"></span>
+          </div>
+          <div id="prayer-list" class="space-y-3">
+            <p class="text-gray-400 text-sm">Loading...</p>
+          </div>
+        </div>
       </div>
 
-      <div id="tab-prayers">
-        <div class="flex gap-4 mb-4 flex-wrap">
-          <select id="prayer-filter" class="px-3 py-1.5 rounded bg-white/10 text-white border border-white/20 text-sm">
-            <option value="all">All</option>
-            <option value="false">Unprayed</option>
-            <option value="true">Prayed</option>
-          </select>
-          <button id="btn-refresh-prayers" class="px-3 py-1.5 rounded bg-sage-500 text-white text-sm">Refresh</button>
-          <span id="prayer-count" class="text-gray-400 text-sm self-center"></span>
-        </div>
-        <div id="prayer-list" class="space-y-3">
-          <p class="text-gray-400 text-sm">Loading...</p>
-        </div>
-      </div>
-
-      <div id="tab-orders" class="hidden">
-        <div class="flex gap-4 mb-4 flex-wrap">
-          <select id="order-filter" class="px-3 py-1.5 rounded bg-white/10 text-white border border-white/20 text-sm">
-            <option value="all">All Status</option>
-            <option value="pending">Pending</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="shipped">Shipped</option>
-            <option value="delivered">Delivered</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-          <button id="btn-refresh-orders" class="px-3 py-1.5 rounded bg-sage-500 text-white text-sm">Refresh</button>
-          <span id="order-count" class="text-gray-400 text-sm self-center"></span>
-        </div>
-        <div id="order-list" class="space-y-3">
-          <p class="text-gray-400 text-sm">Loading...</p>
-        </div>
-      </div>
-
-      <div id="tab-content" class="hidden">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-          <select id="content-key" class="px-3 py-1.5 rounded bg-white/10 text-white border border-white/20 text-sm">
-            <option value="hero">Hero</option>
-            <option value="vision">Vision</option>
-            <option value="scriptures">Scriptures</option>
-          </select>
-          <select id="content-lang" class="px-3 py-1.5 rounded bg-white/10 text-white border border-white/20 text-sm">
-            <option value="en">English</option>
-            <option value="zh">中文</option>
-          </select>
-        </div>
-        <div class="mb-4">
-          <label class="text-gray-300 text-xs mb-1 block">Content (JSON)</label>
-          <textarea id="content-editor" rows="16" class="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sage-400 resize-y"></textarea>
-        </div>
-        <div class="flex gap-3">
-          <button id="btn-load-content" class="px-4 py-2 rounded-lg bg-white/10 text-white text-sm hover:bg-white/20">Load</button>
-          <button id="btn-save-content" class="px-4 py-2 rounded-lg bg-sage-500 text-white text-sm hover:bg-sage-600">Save</button>
-          <span id="content-status" class="text-sm text-gray-400 self-center"></span>
-        </div>
-      </div>
     </div>
   </section>
 </BaseLayout>
 
 <script is:inline>
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+(function () {
+  var TOKEN_KEY = 'pastor_admin_token';
+  var allLeads = [];
 
-const supabase = createClient(
-  'https://uwebpdtjkucbcyscfzmq.supabase.co',
-  'sb_publishable_TfquiTSSQip7GcF4Sodsjg_PNc_OzNl'
-);
+  function getToken() { return sessionStorage.getItem(TOKEN_KEY) || ''; }
+  function setToken(t) { sessionStorage.setItem(TOKEN_KEY, t); }
+  function clearToken() { sessionStorage.removeItem(TOKEN_KEY); }
+  function h(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
-async function checkAdmin() {
-  var { data } = await supabase.auth.getSession();
-  if (!data.session) {
-    document.body.innerHTML = '<div style="color:white;text-align:center;padding:100px 20px;"><p>Please <a href="/en/auth" style="color:#a8d5ba;">sign in</a> first.</p></div>';
-    return false;
+  function authHeaders() {
+    return { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' };
   }
-  return true;
-}
 
-var currentTab = 'prayers';
-document.querySelectorAll('.tab-btn').forEach(function(btn) {
-  btn.addEventListener('click', function() {
-    document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active','bg-sage-500','text-white'); b.classList.add('bg-white/10','text-gray-300'); });
-    this.classList.add('active','bg-sage-500','text-white');
-    this.classList.remove('bg-white/10','text-gray-300');
-    currentTab = this.dataset.tab;
-    document.getElementById('tab-prayers').classList.add('hidden');
-    document.getElementById('tab-orders').classList.add('hidden');
-    document.getElementById('tab-content').classList.add('hidden');
-    document.getElementById('tab-' + currentTab).classList.remove('hidden');
-    if (currentTab === 'prayers') loadPrayers();
-    if (currentTab === 'orders') loadOrders();
-  });
-});
+  function showLogin(msg) {
+    document.getElementById('login-view').classList.remove('hidden');
+    document.getElementById('admin-view').classList.add('hidden');
+    var err = document.getElementById('login-error');
+    if (msg) { err.textContent = msg; err.classList.remove('hidden'); }
+    else { err.classList.add('hidden'); }
+  }
 
-document.getElementById('btn-logout')?.addEventListener('click', function(){
-  supabase.auth.signOut().then(function(){ location.href = '/en/auth'; });
-});
+  function showAdmin() {
+    document.getElementById('login-view').classList.add('hidden');
+    document.getElementById('admin-view').classList.remove('hidden');
+    loadLeads();
+  }
 
-async function loadPrayers() {
-  var res = await fetch('/api/prayers');
-  if (!res.ok) { document.getElementById('prayer-list').innerHTML = '<p class="text-gray-400 text-sm">Backend not reachable.</p>'; return; }
-  var data = await res.json();
-  var filter = document.getElementById('prayer-filter').value;
-  if (filter !== 'all') data = data.filter(function(p){ return p.replied === (filter === 'true'); });
-  var list = document.getElementById('prayer-list');
-  document.getElementById('prayer-count').textContent = data.length + ' prayers';
-  if (data.length === 0) { list.innerHTML = '<p class="text-gray-400 text-sm">No prayers yet.</p>'; return; }
-  list.innerHTML = data.map(function(p){
-    return '<div class="bg-white/5 rounded-xl p-4 border border-white/10">' +
-      '<div class="flex justify-between items-start mb-2">' +
-      '<div><span class="text-white font-medium">' + h(p.name || 'Anonymous') + '</span><span class="text-gray-400 text-xs ml-2">' + h(p.email||'') + '</span></div>' +
-      '<div class="flex gap-2 items-center">' +
-      '<span class="text-gray-500 text-xs">' + (p.created_at||'') + '</span>' +
-      '<span class="text-xs px-2 py-0.5 rounded ' + (p.replied ? 'bg-green-500/20 text-green-300' : 'bg-yellow-500/20 text-yellow-300') + '">' + (p.replied ? 'Replied' : 'Pending') + '</span>' +
-      '</div></div>' +
-      '<p class="text-gray-300 text-sm">' + h(p.content) + '</p>' +
+  async function loadLeads() {
+    var list = document.getElementById('lead-list');
+    list.innerHTML = '<p class="text-gray-400 text-sm">Loading...</p>';
+    try {
+      var res = await fetch('/api/leads', { headers: authHeaders() });
+      if (res.status === 401) { clearToken(); showLogin('Invalid or expired admin token.'); return; }
+      var json = await res.json();
+      allLeads = (json && json.data) ? json.data : [];
+      renderLeads();
+    } catch (e) {
+      list.innerHTML = '<p class="text-red-300 text-sm">Failed to load subscribers.</p>';
+    }
+  }
+
+  function renderLeads() {
+    var q = (document.getElementById('lead-search').value || '').toLowerCase().trim();
+    var lang = document.getElementById('lead-lang').value;
+    var rows = allLeads.filter(function (r) {
+      if (lang !== 'all' && r.lang !== lang) return false;
+      if (q && !(String(r.contact || '').toLowerCase().includes(q) || String(r.name || '').toLowerCase().includes(q) || String(r.message || '').toLowerCase().includes(q))) return false;
+      return true;
+    });
+    document.getElementById('lead-count').textContent = rows.length + ' subscriber(s)';
+    var list = document.getElementById('lead-list');
+    if (!rows.length) {
+      list.innerHTML = '<p class="text-gray-400 text-sm py-4">No subscribers found.</p>';
+      return;
+    }
+    list.innerHTML = rows.map(function (r) {
+      return '<div class="bg-white/5 border border-white/10 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+        '<div>' +
+          '<div class="flex items-center gap-2 flex-wrap">' +
+            '<span class="text-white font-medium text-sm">' + h(r.contact) + '</span>' +
+            '<span class="text-[11px] px-2 py-0.5 rounded bg-white/10 text-gray-300">' + h(r.lang || 'en') + '</span>' +
+            '<span class="text-xs text-gray-400">' + h(r.name) + '</span>' +
+          '</div>' +
+          '<p class="text-xs text-gray-400 mt-1">' + h(r.message) + ' · ' + h(r.created_at) + '</p>' +
+        '</div>' +
+        '<select class="lead-status text-xs px-2.5 py-1.5 rounded-lg bg-white/10 text-white border border-white/20" data-id="' + h(r.id) + '">' +
+          ['new', 'contacted', 'archived'].map(function (s) {
+            return '<option value="' + s + '"' + (r.status === s ? ' selected' : '') + '>' + s + '</option>';
+          }).join('') +
+        '</select>' +
       '</div>';
-  }).join('');
-}
+    }).join('');
 
-async function loadOrders() {
-  var res = await fetch('/api/orders');
-  if (!res.ok) { document.getElementById('order-list').innerHTML = '<p class="text-gray-400 text-sm">Backend not reachable.</p>'; return; }
-  var data = await res.json();
-  var filter = document.getElementById('order-filter').value;
-  if (filter !== 'all') data = data.filter(function(o){ return o.status === filter; });
-  document.getElementById('order-count').textContent = data.length + ' orders';
-  var list = document.getElementById('order-list');
-  if (data.length === 0) { list.innerHTML = '<p class="text-gray-400 text-sm">No orders yet.</p>'; return; }
-  list.innerHTML = data.map(function(o){
-    return '<div class="bg-white/5 rounded-xl p-4 border border-white/10">' +
-      '<div class="flex justify-between items-start mb-2">' +
-      '<div><span class="text-white font-medium">Order #' + o.id + '</span><span class="text-gray-400 text-xs ml-2">' + h(o.customer_name||'') + '</span></div>' +
-      '<div class="flex gap-2 items-center">' +
-      '<span class="text-xs px-2 py-0.5 rounded bg-white/10 text-gray-300">' + o.status + '</span>' +
-      '<span class="text-gray-500 text-xs">' + (o.created_at||'') + '</span>' +
-      '</div></div>' +
-      '<div class="text-gray-300 text-xs">' + h(o.product_name||'') + ' x' + (o.quantity||1) + ' | $' + (o.total_price||0) + '</div>' +
-      '<select class="status-select text-xs px-2 py-1 mt-2 rounded bg-white/10 text-white border border-white/20" data-id="' + o.id + '">' +
-      ['pending','confirmed','shipped','delivered','cancelled'].map(function(s){ return '<option value="' + s + '"' + (o.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') +
-      '</select>' +
-      '</div>';
-  }).join('');
-  document.querySelectorAll('.status-select').forEach(function(s){
-    s.addEventListener('change', async function(){
-      await fetch('/api/orders/' + this.dataset.id + '/status', {
-        method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify({status: this.value})
+    list.querySelectorAll('.lead-status').forEach(function (sel) {
+      sel.addEventListener('change', async function () {
+        await fetch('/api/leads', {
+          method: 'PUT',
+          headers: authHeaders(),
+          body: JSON.stringify({ id: this.dataset.id, status: this.value })
+        });
       });
     });
+  }
+
+  async function loadPrayers() {
+    var list = document.getElementById('prayer-list');
+    list.innerHTML = '<p class="text-gray-400 text-sm">Loading...</p>';
+    try {
+      var res = await fetch('/api/prayers', { headers: authHeaders() });
+      if (res.status === 401) { clearToken(); showLogin('Invalid or expired admin token.'); return; }
+      var json = await res.json();
+      var rows = (json && json.data) ? json.data : (Array.isArray(json) ? json : []);
+      document.getElementById('prayer-count').textContent = rows.length + ' prayer(s)';
+      if (!rows.length) { list.innerHTML = '<p class="text-gray-400 text-sm py-4">No prayers yet.</p>'; return; }
+      list.innerHTML = rows.map(function (p) {
+        return '<div class="bg-white/5 border border-white/10 rounded-xl p-4">' +
+          '<div class="flex justify-between items-center mb-1.5">' +
+            '<span class="text-white font-medium text-sm">' + h(p.name || 'Anonymous') + ' <span class="text-gray-400 text-xs font-normal">' + h(p.email || '') + '</span></span>' +
+            '<span class="text-xs text-gray-500">' + h(p.created_at || '') + '</span>' +
+          '</div>' +
+          '<p class="text-gray-300 text-sm leading-relaxed">' + h(p.content) + '</p>' +
+        '</div>';
+      }).join('');
+    } catch (e) {
+      list.innerHTML = '<p class="text-red-300 text-sm">Failed to load prayers.</p>';
+    }
+  }
+
+  document.getElementById('login-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var token = document.getElementById('token-input').value.trim();
+    if (!token) return;
+    setToken(token);
+    try {
+      var res = await fetch('/api/leads', { headers: authHeaders() });
+      if (res.status === 401) { clearToken(); showLogin('Wrong password / token. Please check ADMIN_TOKEN in Cloudflare.'); return; }
+      showAdmin();
+    } catch (err) {
+      clearToken();
+      showLogin('Network error. Please try again.');
+    }
   });
-}
 
-document.getElementById('btn-load-content')?.addEventListener('click', async function(){
-  var key = document.getElementById('content-key').value;
-  var lang = document.getElementById('content-lang').value;
-  document.getElementById('content-status').textContent = 'Loading...';
-  var { data } = await supabase.from('site_content').select('data').eq('key', key).eq('lang', lang).single();
-  document.getElementById('content-editor').value = data ? JSON.stringify(data.data, null, 2) : '{}';
-  document.getElementById('content-status').textContent = data ? 'Loaded' : 'No saved content yet';
-});
+  document.getElementById('btn-logout').addEventListener('click', function () {
+    clearToken();
+    document.getElementById('token-input').value = '';
+    showLogin('');
+  });
 
-document.getElementById('btn-save-content')?.addEventListener('click', async function(){
-  var key = document.getElementById('content-key').value;
-  var lang = document.getElementById('content-lang').value;
-  var raw = document.getElementById('content-editor').value;
-  try { JSON.parse(raw); } catch(e) { document.getElementById('content-status').textContent = 'Invalid JSON!'; return; }
-  document.getElementById('content-status').textContent = 'Saving...';
-  var { error } = await supabase.from('site_content').upsert({ key: key, lang: lang, data: JSON.parse(raw), updated_at: new Date().toISOString() }, { onConflict: 'key,lang' });
-  document.getElementById('content-status').textContent = error ? 'Error: ' + error.message : 'Saved ✓';
-});
+  document.querySelectorAll('.tab-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.tab-btn').forEach(function (b) {
+        b.classList.remove('bg-sage-600', 'text-white');
+        b.classList.add('bg-white/10', 'text-gray-300');
+      });
+      this.classList.add('bg-sage-600', 'text-white');
+      this.classList.remove('bg-white/10', 'text-gray-300');
+      var tab = this.dataset.tab;
+      document.getElementById('tab-leads').classList.toggle('hidden', tab !== 'leads');
+      document.getElementById('tab-prayers').classList.toggle('hidden', tab !== 'prayers');
+      if (tab === 'leads') loadLeads();
+      if (tab === 'prayers') loadPrayers();
+    });
+  });
 
-document.getElementById('prayer-filter')?.addEventListener('change', loadPrayers);
-document.getElementById('order-filter')?.addEventListener('change', loadOrders);
-document.getElementById('btn-refresh-prayers')?.addEventListener('click', loadPrayers);
-document.getElementById('btn-refresh-orders')?.addEventListener('click', loadOrders);
+  document.getElementById('lead-search').addEventListener('input', renderLeads);
+  document.getElementById('lead-lang').addEventListener('change', renderLeads);
+  document.getElementById('btn-refresh-leads').addEventListener('click', loadLeads);
+  document.getElementById('btn-refresh-prayers').addEventListener('click', loadPrayers);
 
-function h(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  document.getElementById('btn-export-csv').addEventListener('click', function () {
+    if (!allLeads.length) return;
+    var csv = 'contact,name,lang,status,message,created_at\n' + allLeads.map(function (r) {
+      return [r.contact, r.name, r.lang, r.status, r.message, r.created_at].map(function (v) {
+        return '"' + String(v || '').replace(/"/g, '""') + '"';
+      }).join(',');
+    }).join('\n');
+    var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'livingstone-subscribers-' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+  });
 
-checkAdmin().then(function(ok){ if (ok) loadPrayers(); });
+  if (getToken()) showAdmin();
+  else showLogin('');
+})();
 </script>

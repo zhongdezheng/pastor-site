@@ -7,6 +7,7 @@
  *   - GET/PUT 管理员：Authorization: Bearer <ADMIN_TOKEN>
  * ============================================================ */
 function checkAuth(r, env) {
+  if (!env || !env.ADMIN_TOKEN) return false;
   const auth = r.headers.get('Authorization') || '';
   return (auth.startsWith('Bearer ') ? auth.slice(7) : auth).trim() === env.ADMIN_TOKEN;
 }

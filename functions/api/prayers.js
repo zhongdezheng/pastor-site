@@ -1,5 +1,9 @@
-/* 代祷 API — POST 公开提交 / GET 管理 */
-function auth(r,e){const t=r.headers.get('Authorization')||'';return(t.startsWith('***')?t.slice(3):t).trim()===e.ADMIN_TOKEN}
+/* 代祷 API — POST 公开提交 / GET 管理员查看（Bearer ADMIN_TOKEN） */
+function auth(r, e) {
+  if (!e || !e.ADMIN_TOKEN) return false;
+  const t = r.headers.get('Authorization') || '';
+  return (t.startsWith('Bearer ') ? t.slice(7) : t).trim() === e.ADMIN_TOKEN;
+}
 
 export async function onRequest(ctx){
   const {request,env}=ctx;
